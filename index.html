@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuis Pra-Lab Praktikum Massa Jenis</title>
+  <style>
+    :root {
+      --bg-color: #F7F4EF; /* Soft Beige Theme */
+      --card-bg: #FFFFFF;
+      --text-color: #3E3A35;
+      --primary: #4A5D4E; /* Sage Green Accent */
+      --correct: #5A8F6C;
+      --wrong: #C85A53;
+      --border-radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; position: relative; }
+    
+    /* Pengatur Posisi Timer & Progress Bar */
+    .timer-box { position: absolute; top: 20px; right: 20px; background: var(--card-bg); padding: 10px 18px; border-radius: var(--border-radius); font-weight: bold; border: 1px solid #E4DFD5; box-shadow: 0 4px 6px rgba(0,0,0,0.03); font-size: 1.1rem; color: var(--wrong); }
+    .progress-container { width: 100%; background: #E4DFD5; height: 8px; border-radius: 4px; margin-bottom: 25px; overflow: hidden; display: none; }
+    .progress-bar { width: 0%; height: 100%; background: var(--primary); transition: width 0.3s ease; }
+
+    /* Layout Utama Single Page Application (SPA) */
+    .container { width: 100%; max-width: 650px; background: var(--card-bg); padding: 35px; border-radius: var(--border-radius); box-shadow: 0 10px 25px rgba(62,58,53,0.06); border: 1px solid #EAE5DC; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Tipografi UI */
+    h2 { font-size: 1.8rem; margin-bottom: 10px; color: var(--primary); text-align: center; }
+    p.subtitle { text-align: center; color: #8C857B; margin-bottom: 25px; font-size: 0.95rem; }
+    .question-text { font-size: 1.15rem; font-weight: 600; margin-bottom: 20px; line-height: 1.6; text-align: justify; }
+
+    /* Formulir Identitas */
+    .form-group { margin-bottom: 18px; }
+    label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.9rem; color: #5C564E; }
+    input[type="text"] { width: 100%; padding: 12px 16px; border: 2px solid #E4DFD5; border-radius: 8px; outline: none; font-size: 1rem; transition: border-color 0.2s; }
+    input[type="text"]:focus { border-color: var(--primary); }
+
+    /* Tombol Pilihan Jawaban */
+    .options-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px; }
+    .btn-opt { background: #FDFDFD; border: 2px solid #E4DFD5; padding: 14px 20px; border-radius: 8px; text-align: left; font-size: 1rem; cursor: pointer; transition: all 0.2s ease; color: var(--text-color); font-weight: 500; }
+    .btn-opt:hover:not(:disabled) { background: #FAF7F0; border-color: #C4BCB0; }
+    .btn-opt:disabled { cursor: not-allowed; }
+    
+    /* Indikator Warna Feedback */
+    .btn-opt.correct-ans { background-color: var(--correct) !important; border-color: var(--correct) !important; color: white; font-weight: bold; }
+    .btn-opt.wrong-ans { background-color: var(--wrong) !important; border-color: var(--wrong) !important; color: white; }
+
+    /* Tombol Kontrol Utama */
+    .btn-action { display: block; margin: 30px auto 0 auto; background: var(--primary); color: white; border: none; padding: 14px 35px; font-size: 1rem; font-weight: 600; border-radius: 25px; cursor: pointer; transition: opacity 0.2s; min-width: 180px; text-align: center; }
+    .btn-action:hover { opacity: 0.9; }
+    .btn-action:disabled { background: #CCC6BD; cursor: not-allowed; opacity: 0.7; }
+
+    /* Kotak Tampilan Multi-Feedback */
+    .feedback-box { margin-top: 20px; padding: 18px; border-radius: 8px; font-size: 0.95rem; line-height: 1.5; display: none; border-left: 5px solid var(--primary); background: #FAF9F6; }
+    .system-fb { font-weight: 600; margin-bottom: 8px; }
+    .ai-fb { border-top: 1px dashed #E4DFD5; padding-top: 8px; margin-top: 8px; color: #444; font-style: italic; }
+    .loading-ai { display: inline-flex; align-items: center; gap: 8px; color: #8C857B; font-weight: bold; font-size: 0.85rem; }
+
+    /* Halaman Skor Akhir & Analisis */
+    .result-score { text-align: center; font-size: 3.5rem; font-weight: bold; margin: 20px 0 5px 0; color: var(--primary); }
+    .result-status { text-align: center; font-size: 1.2rem; font-weight: bold; margin-bottom: 30px; text-transform: uppercase; }
+    .status-lulus { color: var(--correct); }
+    .status-gagal { color: var(--wrong); }
+    .analysis-section { background: #FAF9F6; padding: 20px; border-radius: 8px; border: 1px solid #E4DFD5; margin-bottom: 25px; }
+    .analysis-section h4 { margin-bottom: 10px; font-size: 1rem; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; }
+    .analysis-list { font-size: 0.95rem; line-height: 1.6; padding-left: 20px; margin-bottom: 15px; }
+
+    .btn-group-row { display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+  <div id="timerDisplay" class="timer-box" style="display: none;">Waktu: 01:00</div>
+
+  <div class="container">
+    <div id="progressBarContainer" class="progress-container"><div id="progressBar" class="progress-bar"></div></div>
+
+    <div id="pageLogin" class="page active">
+      <h2>Kuis Pra-Laboratorium</h2>
+      <p class="subtitle">Evaluasi Konsep Dasar dan Analisis Percobaan Massa Jenis.</p>
+      <div class="form-group">
+        <label for="inputNama">Nama Lengkap Mahasiswa</label>
+        <input type="text" id="inputNama" placeholder="Masukkan nama lengkap Anda...">
+      </div>
+      <div class="form-group">
+        <label for="inputNIM">Nomor Induk Mahasiswa (NIM)</label>
+        <input type="text" id="inputNIM" placeholder="Masukkan NIM resmi Anda...">
+      </div>
+      <button id="btnStart" class="btn-action" disabled>Mulai Kuis</button>
+    </div>
+
+    <div id="pageQuiz" class="page">
+      <div id="questionContainer">
+        </div>
+      <div id="feedbackContainer" class="feedback-box">
+        <div id="systemFeedback" class="system-fb"></div>
+        <div id="aiFeedback" class="ai-fb"></div>
+      </div>
+      <button id="btnNext" class="btn-action" style="display: none;">Soal Berikutnya</button>
+    </div>
+
+    <div id="pageResult" class="page">
+      <h2>Hasil Evaluasi Kuis Pra-Lab</h2>
+      <p class="subtitle" id="resultIdentity"></p>
+      <div id="scoreDisplay" class="result-score">0</div>
+      <div id="statusDisplay" class="result-status">STATUS KELULUSAN</div>
+      
+      <div class="analysis-section">
+        <h4>Topik yang Sudah Dikuasai (Pertahankan):</h4>
+        <ul id="listPertahankan" class="analysis-list"></ul>
+        <h4>Topik yang Harus Dipelajari Kembali (Tingkatkan):</h4>
+        <ul id="listTingkatkan" class="analysis-list"></ul>
+      </div>
+
+      <div class="btn-group-row">
+        <button id="btnDownload" class="btn-action" style="margin:0;">Download Rekap (CSV)</button>
+        <button id="btnRemedial" class="btn-action" style="margin:0; background-color: var(--wrong); display:none;">Mulai Ulang Tes</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================================================
+    // ATUR URL WEB APP GOOGLE APPS SCRIPT ANDA DI SINI (YANG BERAKHIRAN /exec)
+    // =====================================================================================
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzKRVOTK7f22J7cofahfS0gXuZ-ZnBXC1igi6CWMJa25Y4hC6XagZ9H3cyJHwRAET7z/exec";
+    const KKM_SKOR = 75;
+    const DURASI_KUIS = 1 * 60; // DIKUNCI KETAT: 1 Menit (60 detik) sesuai intruksi baru
+
+    // BANK DATA SOAL ASLI BERDASARKAN DOKUMEN [cite: 1]
+    const BANK_SOAL = [
+      { id: 1, materi: "Massa Jenis (Analisis konsep larutan)", soal: "Seorang mahasiswa menambahkan 20 gram garam ke dalam 100 mL air. Setelah diaduk, volume larutan terbaca menjadi 108 mL. Mahasiswa tersebut menyimpulkan bahwa massa jenis larutan pasti lebih kecil daripada air murni karena volumenya bertambah.", opsi: ["BENAR", "SALAH"], jawabanCorrect: 1, feedbackBawaan: "Meskipun volume bertambah, massa larutan juga meningkat akibat penambahan garam. Massa jenis ditentukan oleh perbandingan massa total terhadap volume total. Dalam kasus ini, kenaikan massa relatif lebih signifikan sehingga massa jenis larutan tetap cenderung lebih besar daripada air murni." [cite: 1] },
+      { id: 2, materi: "Massa Jenis (Evaluasi data percobaan)", soal: "Dua kelompok praktikum menggunakan volume larutan yang sama, yaitu 100 mL. Kelompok A memperoleh massa larutan sebesar 120 gram, sedangkan kelompok B memperoleh massa 110 gram. Kelompok B menyatakan bahwa massa jenis kedua larutan tetap sama karena volumenya identik.", opsi: ["BENAR", "SALAH"], jawabanCorrect: 1, feedbackBawaan: "Jika volume sama tetapi massa berbeda, maka massa jenisnya juga berbeda. Larutan dengan massa lebih besar pada volume yang sama akan memiliki massa jenis lebih besar sesuai konsep massa jenis." [cite: 1] },
+      { id: 3, materi: "Massa Jenis (Analisis kesalahan pengukuran)", soal: "Dalam praktikum massa jenis, seorang mahasiswa lupa mengurangi massa gelas beaker kosong saat menimbang larutan. Kesalahan ini dapat menyebabkan nilai massa jenis yang dihitung menjadi lebih besar daripada nilai sebenarnya.", opsi: ["BENAR", "SALAH"], jawabanCorrect: 0, feedbackBawaan: "Jika massa wadah ikut terhitung sebagai massa larutan, maka massa total yang digunakan dalam perhitungan menjadi terlalu besar. Akibatnya, hasil perhitungan massa jenis juga menjadi lebih besar dari nilai sebenarnya." [cite: 1] },
+      { id: 4, materi: "Massa Jenis (Penalaran eksperimen)", soal: "Seorang mahasiswa menyatakan bahwa massa jenis suatu larutan tidak akan berubah selama jenis zat terlarutnya tetap sama, meskipun jumlah zat terlarut yang ditambahkan berbeda.", opsi: ["BENAR", "SALAH"], jawabanCorrect: 1, feedbackBawaan: "Jumlah zat terlarut memengaruhi massa total larutan and dapat memengaruhi volume larutan. Semakin besar konsentrasi zat terlarut, umumnya massa jenis larutan juga meningkat. Karena itu, massa jenis tidak hanya dipengaruhi jenis zat, tetapi juga jumlahnya." [cite: 1] },
+      { id: 5, materi: "Massa Jenis (Akurasi Instrumen)", soal: "Pada praktikum massa jenis, penggunaan gelas ukur yang dibaca tidak sejajar dengan posisi mata dapat menyebabkan kesalahan volume, sehingga hasil massa jenis yang diperoleh menjadi tidak akurat.", opsi: ["BENAR", "SALAH"], jawabanCorrect: 0, feedbackBawaan: "Kesalahan pembacaan skala volume dapat menyebabkan volume tercatat lebih besar atau lebih kecil dari nilai sebenarnya. Karena volume merupakan komponen utama dalam rumus massa jenis, maka kesalahan ini akan memengaruhi hasil akhir perhitungan massa jenis." [cite: 1] }
+    ];
+
+    let userSession = { nama: "", nim: "" };
+    let activeQuestions = [];
+    let currentIdx = 0;
+    let userAnswers = []; 
+    let timerInterval = null;
+    let timeRemaining = DURASI_KUIS;
+    let totalCheatingWarnings = 0;
+
+    // Mapping Elemen DOM
+    const inputNama = document.getElementById("inputNama");
+    const inputNIM = document.getElementById("inputNIM");
+    const btnStart = document.getElementById("btnStart");
+    const pageLogin = document.getElementById("pageLogin");
+    const pageQuiz = document.getElementById("pageQuiz");
+    const pageResult = document.getElementById("pageResult");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const progressBar = document.getElementById("progressBar");
+    const progressBarContainer = document.getElementById("progressBarContainer");
+    const btnNext = document.getElementById("btnNext");
+    const feedbackContainer = document.getElementById("feedbackContainer");
+    const systemFeedback = document.getElementById("systemFeedback");
+    const aiFeedback = document.getElementById("aiFeedback");
+
+    // Pemantau Input Login
+    [inputNama, inputNIM].forEach(elem => {
+      elem.addEventListener("input", () => {
+        btnStart.disabled = !(inputNama.value.trim() !== "" && inputNIM.value.trim() !== "");
+      });
+    });
+
+    btnStart.addEventListener("click", startQuizEngine);
+    btnNext.addEventListener("click", handleNextButton);
+    document.getElementById("btnDownload").addEventListener("click", downloadCSVReport);
+    document.getElementById("btnRemedial").addEventListener("click", resetToLoginForRemedial);
+
+    // ANTI-CHEAT: DETECTION TAB SWITCHING
+    window.addEventListener("blur", () => {
+      if (pageQuiz.classList.contains("active")) {
+        totalCheatingWarnings++;
+        alert(`⚠️ PERINGATAN INTEGRITAS #${totalCheatingWarnings}: Anda terdeteksi meninggalkan halaman kuis atau berpindah tab browser! Aktivitas ini dicatat otomatis.`);
+      }
+    });
+
+    // FUNGSI RANDOMIZER PENGACAK UNTUK SOAL & OPSI PILIHAN JAWABAN
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function startQuizEngine() {
+      userSession.nama = inputNama.value.trim();
+      userSession.nim = inputNIM.value.trim();
+      
+      // Mengacak urutan kemunculan butir soal
+      activeQuestions = shuffleArray([...BANK_SOAL]);
+      currentIdx = 0;
+      userAnswers = [];
+      timeRemaining = DURASI_KUIS;
+      totalCheatingWarnings = 0;
+
+      pageLogin.classList.remove("active");
+      pageQuiz.classList.add("active");
+      progressBarContainer.style.display = "block";
+      timerDisplay.style.display = "block";
+
+      startCountdownTimer();
+      renderQuestion();
+    }
+
+    function startCountdownTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeRemaining--;
+        let min = Math.floor(timeRemaining / 60);
+        let sec = timeRemaining % 60;
+        timerDisplay.innerText = `Waktu: ${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        
+        if (timeRemaining <= 0) {
+          clearInterval(timerInterval);
+          alert("Waktu 1 menit telah habis! Jawaban Anda otomatis tersubmit ke dalam spreadsheet.");
+          autoSubmitQuiz();
+        }
+      }, 1000);
+    }
+
+    function renderQuestion() {
+      feedbackContainer.style.display = "none";
+      btnNext.style.display = "none";
+      
+      let progressPct = (currentIdx / activeQuestions.length) * 100;
+      progressBar.style.width = `${progressPct}%`;
+
+      let currentData = activeQuestions[currentIdx];
+      
+      // Salin opsi jawaban dan acak posisinya (BENAR / SALAH) per nomor soal
+      let randomizedOptions = currentData.opsi.map((text, idx) => ({ text, originalIdx: idx }));
+      shuffleArray(randomizedOptions);
+
+      const qContainer = document.getElementById("questionContainer");
+      qContainer.innerHTML = `
+        <div style="color: #8C857B; font-weight: bold; margin-bottom: 5px;">SOAL ${currentIdx + 1} DARI ${activeQuestions.length}</div>
+        <div style="font-size:0.85rem; background:#EAE5DC; display:inline-block; padding:3px 8px; border-radius:4px; margin-bottom:15px; font-weight:bold;">Sub-Materi: ${currentData.materi}</div>
+        <div class="question-text">${currentData.soal}</div>
+        <div class="options-list">
+          ${randomizedOptions.map(opt => `
+            <button class="btn-opt" data-orig-idx="${opt.originalIdx}" onclick="selectAnswer(this)">${opt.text}</button>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function selectAnswer(selectedButton) {
+      const allButtons = document.querySelectorAll(".options-list .btn-opt");
+      allButtons.forEach(btn => btn.disabled = true); // Kunci semua pilihan jawaban
+
+      let currentData = activeQuestions[currentIdx];
+      let userChosenIdx = parseInt(selectedButton.getAttribute("data-orig-idx"));
+      let correctIdx = currentData.jawabanCorrect;
+
+      // Evaluasi Multi-Feedback Instan dari Sistem Utama
+      if (userChosenIdx === correctIdx) {
+        selectedButton.classList.add("correct-ans");
+        systemFeedback.innerHTML = `🟢 <b>Jawaban Anda Benar!</b><br>${currentData.feedbackBawaan}`;
+        userAnswers.push({ soal: currentData.soal, materi: currentData.materi, status: "BENAR", chosenText: currentData.opsi[userChosenIdx], correctText: currentData.opsi[correctIdx] });
+      } else {
+        selectedButton.classList.add("wrong-ans");
+        allButtons.forEach(btn => {
+          if (parseInt(btn.getAttribute("data-orig-idx")) === correctIdx) {
+            btn.classList.add("correct-ans"); // Sorot otomatis jawaban benar
+          }
+        });
+        systemFeedback.innerHTML = `🔴 <b>Jawaban Anda Kurang Tepat.</b> Kunci Benar: <b>${currentData.opsi[correctIdx]}</b><br>${currentData.feedbackBawaan}`;
+        userAnswers.push({ soal: currentData.soal, materi: currentData.materi, status: "SALAH", chosenText: currentData.opsi[userChosenIdx], correctText: currentData.opsi[correctIdx] });
+      }
+
+      feedbackContainer.style.display = "block";
+      aiFeedback.innerHTML = `<div class="loading-ai">⏳ Memuat Analisis Gemini AI...</div>`;
+      
+      if (currentIdx === activeQuestions.length - 1) {
+        btnNext.innerText = "Submit Jawaban";
+      } else {
+        btnNext.innerText = "Soal Berikutnya";
+      }
+      btnNext.style.display = "block";
+
+      // TRANSMISI ASINKRONUS MENUJU GATEWAY GEMINI API LEWAT APPS SCRIPT
+      fetchGeminiFeedback(currentData.soal, currentData.opsi[userChosenIdx], currentData.opsi[correctIdx]);
+    }
+
+    function fetchGeminiFeedback(soalText, jawabanMhs, kunciText) {
+      if(WEB_APP_URL === "SALIN_URL_EXEC_APPS_SCRIPT_ANDA_DI_SINI") {
+        aiFeedback.innerHTML = "🤖 <i>Analisis AI terjeda karena URL Apps Script belum dipasang di kode HTML ini.</i>";
+        return;
+      }
+
+      // Menggunakan mode cors dan text/plain untuk menjamin kelolosan preflight check browser
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          action: "getAIFeedback",
+          soal: soalText,
+          jawabanMahasiswa: jawabanMhs,
+          kunciJawaban: kunciText
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.feedbackAI) {
+          aiFeedback.innerHTML = `🤖 <b>Analisis Kedalaman Gemini AI:</b><br>${data.feedbackAI}`;
+        } else {
+          aiFeedback.innerHTML = "🤖 <i>Gagal memproses ulasan AI secara real-time. Sila klik lanjut.</i>";
+        }
+      })
+      .catch(err => {
+        aiFeedback.innerHTML = "🤖 <i>Gagal terhubung ke jaringan AI. Hubungan dialihkan ke sistem manual.</i>";
+      });
+    }
+
+    function handleNextButton() {
+      if (currentIdx < activeQuestions.length - 1) {
+        currentIdx++;
+        renderQuestion();
+      } else {
+        autoSubmitQuiz();
+      }
+    }
+
+    function autoSubmitQuiz() {
+      clearInterval(timerInterval);
+      progressBar.style.width = "100%";
+      timerDisplay.style.display = "none";
+      
+      let totalBenar = userAnswers.filter(ans => ans.status === "BENAR").length;
+      let totalSalah = activeQuestions.length - totalBenar;
+      let nilaiAkhir = Math.round((totalBenar / activeQuestions.length) * 100);
+      let statusKelulusan = nilaiAkhir >= KKM_SKOR ? "LULUS" : "TIDAK LULUS";
+
+      pageQuiz.classList.remove("active");
+      pageResult.classList.add("active");
+      
+      document.getElementById("resultIdentity").innerText = `Praktikan: ${userSession.nama} (${userSession.nim})`;
+      document.getElementById("scoreDisplay").innerText = nilaiAkhir;
+      
+      const statusDisplay = document.getElementById("statusDisplay");
+      statusDisplay.innerText = `STATUS: ${statusKelulusan}`;
+      
+      if (statusKelulusan === "LULUS") {
+        statusDisplay.className = "result-status status-lulus";
+        document.getElementById("btnRemedial").style.display = "none";
+      } else {
+        statusDisplay.className = "result-status status-gagal";
+        document.getElementById("btnRemedial").style.display = "block"; // Muncul otomatis untuk remedial jika < 75
+      }
+
+      generatePersonalAnalysis();
+      sendDataToGoogleSheets(nilaiAkhir, statusKelulusan, totalBenar, totalSalah);
+    }
+
+    function generatePersonalAnalysis() {
+      const listPertahankan = document.getElementById("listPertahankan");
+      const listTingkatkan = document.getElementById("listTingkatkan");
+      
+      listPertahankan.innerHTML = "";
+      listTingkatkan.innerHTML = "";
+
+      let ringkasanMateri = {};
+      userAnswers.forEach(item => {
+        if (!ringkasanMateri[item.materi]) {
+          ringkasanMateri[item.materi] = { benar: 0, total: 0 };
+        }
+        ringkasanMateri[item.materi].total++;
+        if (item.status === "BENAR") ringkasanMateri[item.materi].benar++;
+      });
+
+      let adaPertahankan = false;
+      let adaTingkatkan = false;
+
+      for (let mat in ringkasanMateri) {
+        let rasio = ringkasanMateri[mat].benar / ringkasanMateri[mat].total;
+        if (rasio >= 0.7) {
+          let li = document.createElement("li");
+          li.innerText = `Materi "${mat}" (${ringkasanMateri[mat].benar}/${ringkasanMateri[mat].total} Benar) — Penguasaan logika fisis Anda sudah kuat.`;
+          listPertahankan.appendChild(li);
+          adaPertahankan = true;
+        } else {
+          let li = document.createElement("li");
+          li.innerText = `Materi "${mat}" (${ringkasanMateri[mat].benar}/${ringkasanMateri[mat].total} Benar) — Pelajari kembali tinjauan pustaka modul Massa Jenis bagian ini sebelum masuk laboratorium.`;
+          listTingkatkan.appendChild(li);
+          adaTingkatkan = true;
+        }
+      }
+
+      if (!adaPertahankan) listPertahankan.innerHTML = "<li>Belum ada submateri yang tuntas kriteria batas minimal kelulusan.</li>";
+      if (!adaTingkatkan) listTingkatkan.innerHTML = "<li>Luar biasa! Seluruh submateri esensial Massa Jenis berhasil Anda selesaikan dengan sempurna.</li>";
+    }
+
+    function sendDataToGoogleSheets(skor, status, benar, salah) {
+      if(WEB_APP_URL === "SALIN_URL_EXEC_APPS_SCRIPT_ANDA_DI_SINI") return;
+
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          action: "submitSkor",
+          nama: userSession.nama,
+          nim: userSession.nim,
+          skor: skor,
+          status: status,
+          benar: benar,
+          salah: salah
+        })
+      });
+    }
+
+    function downloadCSVReport() {
+      let csvContent = "data:text/csv;charset=utf-8,";
+      csvContent += "=== BUKTI REKAP INDIVIDU HASIL KUIS PRA-LAB MASSA JENIS ===\n";
+      csvContent += `Nama Mahasiswa,${userSession.nama}\n`;
+      csvContent += `NIM,${userSession.nim}\n`;
+      csvContent += `Skor Hasil Akhir,${document.getElementById("scoreDisplay").innerText}\n\n`;
+      csvContent += "Nomor,Kategori Materi,Status,Jawaban Anda,Kunci Jawaban Benar\n";
+
+      userAnswers.forEach((ans, idx) => {
+        let row = `"${idx + 1}","${ans.materi}","${ans.status}","${ans.chosenText.replace(/"/g, '""')}","${ans.correctText.replace(/"/g, '""')}"`;
+        csvContent += row + "\n";
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Rekap_PraLab_MassaJenis_${userSession.nim}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // REVISI KETENTUAN REMEDIAL: Reset penuh aplikasi dan paksa isi ulang Nama & NIM dari awal
+    function resetToLoginForRemedial() {
+      pageResult.classList.remove("active");
+      pageLogin.classList.add("active");
+      
+      // Kosongkan form input isian lama demi keamanan data registrasi ulang
+      inputNama.value = "";
+      inputNIM.value = "";
+      btnStart.disabled = true;
+
+      // Kembalikan visual timer ke format 1 menit
+      timerDisplay.innerText = "Waktu: 01:00";
+      progressBarContainer.style.display = "none";
+    }
+  </script>
+</body>
+</html>
